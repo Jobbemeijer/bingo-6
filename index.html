@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA 6 Bingo</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#1b1140;--tile:#2d1f5e;--text:#fff4ea;--p1:#ff4fa3;--p2:#27d9d0}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(#1b1140 55%,#6b2a66) fixed;color:var(--text);font:600 16px 'Barlow Condensed',sans-serif;text-align:center;padding:12px 8px}
+main{max-width:520px;margin:auto}
+h1{font:28px Bungee,sans-serif;margin:4px 0 12px}
+.players{display:flex;gap:8px}
+button{font:inherit;color:var(--text);border:0;border-radius:8px;cursor:pointer}
+.players button{flex:1;padding:10px;font-size:18px;background:var(--tile);border:3px solid var(--c)}
+.players button.me{background:var(--c);color:#170d33}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:12px 0}
+#grid button{aspect-ratio:1/1.15;background:var(--tile);padding:3px;font-size:clamp(12px,3.3vw,16px);line-height:1.1;overflow:hidden;hyphens:auto;overflow-wrap:anywhere}
+#grid button.o1{background:var(--p1);color:#170d33}
+#grid button.o2{background:var(--p2);color:#170d33}
+#status{min-height:22px}
+#new{background:var(--tile);padding:12px 20px;font-size:18px}
+</style></head><body><main>
+<h1>GTA 6 Bingo</h1>
+<div class="players"><button id="p1" style="--c:var(--p1)"></button><button id="p2" style="--c:var(--p2)"></button></div>
+<div id="grid"></div>
+<p id="status">Verbinden… (kan een minuut duren)</p>
+<button id="new">Nieuw bord</button>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let me = 0, state;
+try { me = +localStorage.getItem('me') || 0; } catch {}
+const post = (url, data) => fetch(url, { method: 'POST', body: JSON.stringify(data || {}) })
+  .catch(() => $('status').textContent = 'Geen verbinding, probeer opnieuw');
+const lines = [];
+for (let i = 0; i < 5; i++) lines.push([0,1,2,3,4].map(j => i*5+j), [0,1,2,3,4].map(j => j*5+i));
+lines.push([0,6,12,18,24], [4,8,12,16,20]);
+const cells = Array.from({ length: 25 }, (_, i) => {
+  const b = document.createElement('button');
+  b.onclick = () => {
+    if (!state) return;
+    if (!me) return $('status').textContent = 'Kies eerst je kleur hierboven';
+    post('/click', { i, p: me, t: state.t });
+  };
+  $('grid').append(b); return b;
+});
+function render() {
+  if (!state) return;
+  state.board.forEach((g, i) => { cells[i].textContent = g; cells[i].className = state.owners[i] ? 'o' + state.owners[i] : ''; });
+  for (const p of [1, 2]) {
+    const n = state.owners.filter(o => o === p).length;
+    $('p' + p).textContent = (p === 1 ? 'Roze' : 'Blauw') + (me === p ? ' (jij)' : '') + ': ' + n;
+    $('p' + p).className = me === p ? 'me' : '';
+  }
+  const win = [1, 2].find(p => lines.some(l => l.every(i => state.owners[i] === p)));
+  $('status').textContent = win ? 'BINGO voor ' + (win === 1 ? 'roze' : 'blauw') + '!' : me ? '' : 'Kies je kleur';
+}
+for (const p of [1, 2]) $('p' + p).onclick = () => { me = p; try { localStorage.setItem('me', p); } catch {} render(); };
+$('new').onclick = () => { if (confirm('Nieuw bord voor jullie allebei?')) post('/new'); };
+const es = new EventSource('/events');
+es.onmessage = e => {
+  const s = JSON.parse(e.data);
+  let saved; try { saved = JSON.parse(localStorage.getItem('bingo')); } catch {}
+  if (saved && saved.t > s.t) post('/restore', saved);
+  else { try { localStorage.setItem('bingo', e.data); } catch {} }
+  state = s; render();
+};
+es.onerror = () => $('status').textContent = 'Opnieuw verbinden…';
+setInterval(() => fetch('/ping').catch(() => {}), 300000);
+</script></body></html>
