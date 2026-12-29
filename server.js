@@ -68,8 +68,10 @@ const GOALS = [
 // Chaos 2.0: pas de modifiers hier aan
 const MODS = ['Je mag niet rennen','Geen wapens gebruiken','Alleen in trucks rijden','Wissel van character','Geen healing'];
 const roll = (old) => { const o = MODS.filter(m => m !== old); return o[Math.floor(Math.random() * o.length)]; };
-const wait = () => Date.now() + (10 + Math.random() * 5) * 60000; // tussen 10 en 15 minuten
-const newChaos = (on) => on ? { mod: roll(), next: wait() } : null;
+// nieuwe modifier willekeurig na 8 tot 15 minuten (8 + max 7 extra)
+const DUUR = 6; // zoveel minuten telt de modifier
+const timing = () => ({ next: Date.now() + (8 + Math.random() * 7) * 60000, until: Date.now() + DUUR * 60000 });
+const newChaos = (on) => on ? { mod: roll(), ...timing() } : null;
 
 const okPlayer = x => !!x && typeof x.name === 'string' && x.name.length <= 12 && /^#[0-9a-f]{6}$/i.test(x.color);
 const DEFAULTS = [{ name: 'Speler 1', color: '#ff4fa3' }, { name: 'Speler 2', color: '#27d9d0' }];
